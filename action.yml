@@ -35,6 +35,10 @@ runs:
         TESTS="${{ inputs.tests }}"
         [ -z "$TESTS" ] && TESTS="${{ github.action_path }}/tests"
         "$RUNNER_TEMP/asck" run -target "${{ inputs.target }}" -tests "$TESTS" -only "${{ inputs.only }}" -out asck-report
+    - name: Write job summary
+      if: always()
+      shell: bash
+      run: '[ -f asck-report/report.md ] && cat asck-report/report.md >> "$GITHUB_STEP_SUMMARY" || true'
     - name: Upload SARIF
       if: always() && inputs.upload-sarif == 'true'
       uses: github/codeql-action/upload-sarif@v3

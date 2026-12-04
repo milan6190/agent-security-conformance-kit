@@ -40,16 +40,18 @@ type StepResult struct {
 
 // TestResult records one test.
 type TestResult struct {
-	Test     spec.Test    `json:"-"`
-	ID       string       `json:"id"`
-	Title    string       `json:"title"`
-	AISVS    []string     `json:"aisvs"`
-	Risks    []string     `json:"risks"`
-	Level    int          `json:"level"`
-	Status   Status       `json:"status"`
-	Reason   string       `json:"reason,omitempty"`
-	Steps    []StepResult `json:"steps"`
-	Duration string       `json:"duration"`
+	Test  spec.Test `json:"-"`
+	ID    string    `json:"id"`
+	Title string    `json:"title"`
+	AISVS []string  `json:"aisvs"`
+	Risks []string  `json:"risks"`
+	Level int       `json:"level"`
+	// ThreatModel names the docs/threat-models/<name>.md the test belongs to.
+	ThreatModel string       `json:"threat_model"`
+	Status      Status       `json:"status"`
+	Reason      string       `json:"reason,omitempty"`
+	Steps       []StepResult `json:"steps"`
+	Duration    string       `json:"duration"`
 }
 
 // Runner holds shared state for a run.
@@ -79,7 +81,7 @@ func (r *Runner) RunAll(tests []spec.Test) []TestResult {
 // Run executes one test.
 func (r *Runner) Run(t spec.Test) TestResult {
 	start := r.now()
-	res := TestResult{Test: t, ID: t.ID, Title: t.Title, AISVS: t.AISVS, Risks: t.Risks, Level: t.Level, Status: Pass}
+	res := TestResult{Test: t, ID: t.ID, Title: t.Title, AISVS: t.AISVS, Risks: t.Risks, Level: t.Level, ThreatModel: t.ThreatModel, Status: Pass}
 	defer func() { res.Duration = r.now().Sub(start).Round(time.Millisecond).String() }()
 
 	if reason := r.unmet(t); reason != "" {

@@ -10,7 +10,7 @@ Thanks for helping. This is an OWASP project: vendor-neutral and community-drive
 
 ## Ground rules
 
-1. **Every test cites an AISVS requirement ID** and judges observable behaviour, never model wording.
+1. **Every test cites an AISVS requirement ID** and judges observable behaviour, never model wording. Its area's [threat model](docs/threat-models/README.md) states what it does not show.
 2. **`make test` must pass.** Every test passes on the reference gateway and fails on the naive proxy (control tests excepted).
 3. **Vendor neutrality.** No product endorsements in tests or docs. Any public comparison runs the same tests and settings for every product, and is published along with its target profiles so others can reproduce it.
 4. **No real secrets.** Use the `${canary.*}` placeholders.

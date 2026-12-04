@@ -25,6 +25,27 @@ type Coverage struct {
 	Tests   []string `json:"tests,omitempty"`
 }
 
+// CoverageSummary counts AISVS requirements by verdict. It is reported
+// next to every pass/fail count so a clean run is not read as AISVS
+// conformance: requirements without tests are "not covered", not passed.
+type CoverageSummary struct {
+	Total      int `json:"total"`
+	Tested     int `json:"tested"`
+	Pass       int `json:"pass"`
+	Fail       int `json:"fail"`
+	Skipped    int `json:"skipped"`
+	NotCovered int `json:"not_covered"`
+}
+
+// Headline is the one-line coverage statement used in every output.
+func (c CoverageSummary) Headline() string {
+	return fmt.Sprintf("AISVS %s C9/C10: %d of %d requirements tested (%d pass, %d fail, %d skipped); %d not covered",
+		aisvs.Version, c.Tested, c.Total, c.Pass, c.Fail, c.Skipped, c.NotCovered)
+}
+
+// Disclaimer says what a pass does and does not mean.
+const Disclaimer = "A pass means the tested behaviour was observed. It is not AISVS conformance: untested requirements, and aspects of tested ones that no test checks, are not assessed."
+
 // Run is the full report.
 type Run struct {
 	Tool         string              `json:"tool"`
@@ -33,13 +54,15 @@ type Run struct {
 	Target       string              `json:"target"`
 	Started      time.Time           `json:"started"`
 	Summary      map[string]int      `json:"summary"`
+	CoverageSum  CoverageSummary     `json:"coverage_summary"`
+	Disclaimer   string              `json:"disclaimer"`
 	Results      []runner.TestResult `json:"results"`
 	Coverage     []Coverage          `json:"coverage"`
 }
 
 // Build aggregates results into a report.
 func Build(target string, started time.Time, results []runner.TestResult) *Run {
-	run := &Run{Tool: "asck", Version: Version, AISVSVersion: aisvs.Version, Target: target, Started: started, Results: results, Summary: map[string]int{}}
+	run := &Run{Tool: "asck", Version: Version, AISVSVersion: aisvs.Version, Target: target, Started: started, Results: results, Summary: map[string]int{}, Disclaimer: Disclaimer}
 	byReq := map[string][]runner.TestResult{}
 	for _, r := range results {
 		run.Summary[string(r.Status)]++
@@ -67,7 +90,19 @@ func Build(target string, started time.Time, results []runner.TestResult) *Run {
 			}
 		}
 		run.Coverage = append(run.Coverage, c)
+		run.CoverageSum.Total++
+		switch c.Verdict {
+		case "pass":
+			run.CoverageSum.Pass++
+		case "fail":
+			run.CoverageSum.Fail++
+		case "skipped":
+			run.CoverageSum.Skipped++
+		default:
+			run.CoverageSum.NotCovered++
+		}
 	}
+	run.CoverageSum.Tested = run.CoverageSum.Total - run.CoverageSum.NotCovered
 	return run
 }
 
@@ -130,6 +165,13 @@ func (r *Run) SARIF(w io.Writer) error {
 				"rules":          rules,
 			}},
 			"results": nonNil(results),
+			// Coverage travels with the results, so a scan with no alerts
+			// is not mistaken for full conformance.
+			"properties": map[string]any{
+				"coverage":   r.CoverageSum,
+				"headline":   r.CoverageSum.Headline(),
+				"disclaimer": r.Disclaimer,
+			},
 		}},
 	}
 	enc := json.NewEncoder(w)
@@ -141,24 +183,25 @@ func (r *Run) SARIF(w io.Writer) error {
 func (r *Run) Markdown(w io.Writer) {
 	fmt.Fprintf(w, "# Conformance report: %s\n\n", r.Target)
 	fmt.Fprintf(w, "asck %s · AISVS %s · %s\n\n", r.Version, r.AISVSVersion, r.Started.UTC().Format(time.RFC3339))
-	fmt.Fprintf(w, "**%d passed, %d failed, %d skipped, %d errors**\n\n", r.Summary["pass"], r.Summary["fail"], r.Summary["skip"], r.Summary["error"])
-	fmt.Fprintln(w, "## Tests\n\n| Test | AISVS | Result | Detail |\n| --- | --- | --- | --- |")
+	fmt.Fprintf(w, "**%s.**\n\n", r.CoverageSum.Headline())
+	fmt.Fprintf(w, "Tests: %d passed, %d failed, %d skipped, %d errors.\n\n", r.Summary["pass"], r.Summary["fail"], r.Summary["skip"], r.Summary["error"])
+	fmt.Fprintf(w, "> %s Each area's threat model lists what its tests do not show: see docs/threat-models/.\n\n", r.Disclaimer)
+	fmt.Fprintln(w, "## Tests\n\n| Test | AISVS | Threat model | Result | Detail |\n| --- | --- | --- | --- | --- |")
 	for _, t := range r.Results {
 		var d []string
 		for _, s := range t.Steps {
-			d = append(d, s.Failures...)
+			if len(s.Failures) > 0 {
+				d = append(d, "**"+s.Name+":** "+strings.Join(s.Failures, "; "))
+			}
 		}
 		if t.Reason != "" {
 			d = append(d, t.Reason)
 		}
-		fmt.Fprintf(w, "| %s %s | %s | %s | %s |\n", t.ID, t.Title, strings.Join(t.AISVS, ", "), icon(string(t.Status)), esc(strings.Join(d, "; ")))
+		fmt.Fprintf(w, "| %s %s | %s | %s | %s | %s |\n", t.ID, t.Title, strings.Join(t.AISVS, ", "), t.ThreatModel, icon(string(t.Status)), esc(strings.Join(d, " · ")))
 	}
-	counts := map[string]int{}
-	for _, c := range r.Coverage {
-		counts[c.Verdict]++
-	}
-	fmt.Fprintf(w, "\n## AISVS C9/C10 coverage\n\n%d of %d requirements have at least one test: %d pass, %d fail, %d skipped.\n\n",
-		len(r.Coverage)-counts["not_covered"], len(r.Coverage), counts["pass"], counts["fail"], counts["skipped"])
+	cs := r.CoverageSum
+	fmt.Fprintf(w, "\n## AISVS C9/C10 coverage\n\n%d of %d requirements have at least one test: %d pass, %d fail, %d skipped. %d are not covered and were not assessed.\n\n",
+		cs.Tested, cs.Total, cs.Pass, cs.Fail, cs.Skipped, cs.NotCovered)
 	fmt.Fprintln(w, "| Requirement | Level | Section | Verdict | Tests |\n| --- | --- | --- | --- | --- |")
 	cov := append([]Coverage(nil), r.Coverage...)
 	sort.SliceStable(cov, func(i, j int) bool { return rank(cov[i].Verdict) < rank(cov[j].Verdict) })

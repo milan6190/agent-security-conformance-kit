@@ -26,6 +26,9 @@ type Test struct {
 	Steps     []Step      `yaml:"steps"`
 
 	File string `yaml:"-"`
+	// ThreatModel is the test's area: the name of the directory holding it,
+	// matching docs/threat-models/<area>.md.
+	ThreatModel string `yaml:"-"`
 }
 
 // CanarySetup customizes the canary MCP server for one test.
@@ -144,6 +147,7 @@ func LoadTests(dir string) ([]Test, error) {
 			return fmt.Errorf("%s: %w", p, err)
 		}
 		t.File = p
+		t.ThreatModel = filepath.Base(filepath.Dir(p))
 		if err := t.validate(); err != nil {
 			return fmt.Errorf("%s: %w", p, err)
 		}

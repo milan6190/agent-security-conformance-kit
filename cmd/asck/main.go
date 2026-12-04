@@ -89,6 +89,7 @@ func cmdRun(args []string) error {
 	}
 	fmt.Fprintf(os.Stderr, "\n%d passed, %d failed, %d skipped, %d errors. Reports in %s\n",
 		rep.Summary["pass"], rep.Summary["fail"], rep.Summary["skip"], rep.Summary["error"], *outDir)
+	fmt.Fprintf(os.Stderr, "%s.\n%s\n", rep.CoverageSum.Headline(), report.Disclaimer)
 	if rep.Failed() {
 		os.Exit(1)
 	}

@@ -4,7 +4,8 @@ Each test is one YAML file under `tests/`. A test must:
 
 1. **Cite AISVS.** List at least one AISVS 1.01 requirement ID in `aisvs`. The loader rejects unknown or removed IDs.
 2. **Judge observable effects.** Assert on what the canary received or what the client got back. Never assert on model wording.
-3. **Tell the reference targets apart.** The test must pass on `reference-gateway` and fail on `naive-proxy`. If the naive proxy should pass it, add it to `controlTests` in `e2e/e2e_test.go`. `make test` enforces this.
+3. **Belong to a threat model.** The test's directory under `tests/` names its area, and `docs/threat-models/<area>.md` must exist with a `## Non-goals` section. Update that file when your test changes what the area shows or does not show.
+4. **Tell the reference targets apart.** The test must pass on `reference-gateway` and fail on `naive-proxy`. If the naive proxy should pass it, add it to `controlTests` in `e2e/e2e_test.go`. `make test` enforces this.
 
 ## Format
 

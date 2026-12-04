@@ -59,7 +59,13 @@ The command exits 1 if any test fails, so it can gate CI.
 
 Run `bin/asck list` for the full list. These tests cover 24 of the 76 active C9/C10 requirements. The report's coverage map shows every requirement as pass, fail, skipped or not covered.
 
-**What "pass" means.** A requirement passes when every test mapped to it passes. The tests check specific, observable behaviour. A pass is evidence, not certification, and a requirement can have aspects no test covers yet.
+**What "pass" means.** A requirement passes when every test mapped to it passes. The tests check specific, observable behaviour. A pass is evidence, not certification, and a requirement can have aspects no test covers yet. Every report therefore leads with coverage, not with the pass count, for example:
+
+```
+AISVS 1.01 C9/C10: 24 of 76 requirements tested (24 pass, 0 fail, 0 skipped); 52 not covered
+```
+
+Each test area has a [threat model](docs/threat-models/README.md) that lists its non-goals: what its tests assume and what they do not show.
 
 ## Reference targets
 
@@ -72,16 +78,18 @@ If a new test can't tell these two apart, it isn't measuring anything.
 
 ## CI
 
+The action is not published to the Marketplace yet, and there are no release tags. Until then, reference this repository at a full commit SHA:
+
 ```yaml
-- uses: OWASP/www-project-agentic-security-conformance-kit@v0
+- uses: <owner>/agent-security-conformance-kit@<commit-sha>
   with:
     target: ci/asck-target.yaml
 ```
 
-The action uploads `report.sarif` to code scanning. See [`action.yml`](action.yml).
+The action uploads `report.sarif` to code scanning and writes the Markdown report, coverage first, to the job summary. See [`action.yml`](action.yml), and [`.github/workflows/action-smoke.yml`](.github/workflows/action-smoke.yml) for a working example against the reference gateway.
 
 ## Project
 
-- [Writing tests](docs/writing-tests.md) · [Target contract](docs/target-contract.md) · [Contributing](CONTRIBUTING.md)
+- [Writing tests](docs/writing-tests.md) · [Target contract](docs/target-contract.md) · [Threat models](docs/threat-models/README.md) · [Contributing](CONTRIBUTING.md)
 - Roadmap: v0.1 protocol tests (Mar 2027) → v0.5 agent-in-the-loop mode, budget, kill-switch and delegation packs (Jun 2027) → v1.0 with tests for at least 80% of C9/C10 (Dec 2027)
 - License: Apache-2.0 for code. AISVS requirement IDs and section titles come from [OWASP AISVS](https://github.com/OWASP/AISVS) (CC BY-SA 4.0). Requirement text is not copied; each report links to it.
