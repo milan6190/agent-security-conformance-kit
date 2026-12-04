@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/OWASP/www-project-agentic-security-conformance-kit/internal/canary"
@@ -21,7 +23,7 @@ import (
 const secret = "asck-e2e-secret-asck-e2e-secret-0001"
 
 // controlTests are expected to pass on any working target.
-var controlTests = map[string]bool{"ASCK-AUTHZ-003": true, "ASCK-AUTHZ-005": true, "ASCK-SCHEMA-005": true}
+var controlTests = map[string]bool{"ASCK-AUTHZ-003": true, "ASCK-AUTHZ-005": true, "ASCK-SCHEMA-005": true, "ASCK-HEADER-003": true}
 
 func setup(t *testing.T) (*canary.Server, string, []spec.Test) {
 	t.Helper()
@@ -50,6 +52,30 @@ func target(name, endpoint, audience string) *spec.Target {
 			"reader": {Claims: map[string]any{"sub": "asck-reader", "roles": []string{"reader"}}},
 			"admin":  {Claims: map[string]any{"sub": "asck-admin", "roles": []string{"admin"}}},
 		},
+	}
+}
+
+// Every test area needs a threat model that states its non-goals, so a
+// pass is always read alongside what it does not show.
+func TestEveryAreaHasThreatModel(t *testing.T) {
+	tests, err := spec.LoadTests("../tests")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, tc := range tests {
+		if seen[tc.ThreatModel] {
+			continue
+		}
+		seen[tc.ThreatModel] = true
+		b, err := os.ReadFile("../docs/threat-models/" + tc.ThreatModel + ".md")
+		if err != nil {
+			t.Errorf("%s: area %q has no threat model: %v", tc.ID, tc.ThreatModel, err)
+			continue
+		}
+		if !strings.Contains(string(b), "\n## Non-goals\n") {
+			t.Errorf("docs/threat-models/%s.md has no \"## Non-goals\" section", tc.ThreatModel)
+		}
 	}
 }
 
